@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Casas en renta cerca de ti</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  :root {
+    --bg: #10141A;
+    --bg-soft: #171D25;
+    --bg-card: #1C232C;
+    --border: #2A323C;
+    --brass: #D4AF6A;
+    --brass-soft: #9C8149;
+    --text: #F3EFE6;
+    --text-muted: #9AA3AC;
+    --slate: #2B3E44;
+    --slate-light: #3B535A;
+    --ok: #6FBF9C;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+
+  body {
+    background: var(--bg);
+    font-family: 'Inter', sans-serif;
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  /* ---------- NAV ---------- */
+  nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px clamp(16px, 4vw, 40px);
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-soft);
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 18px;
+  }
+
+  .brand .dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--brass);
+  }
+
+  .back-link {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: 13.5px;
+    font-weight: 500;
+    transition: color 0.2s ease;
+  }
+  .back-link:hover { color: var(--text); }
+  .back-link svg { width: 15px; height: 15px; }
+
+  /* ---------- TOOLBAR ---------- */
+  .toolbar {
+    padding: 26px clamp(16px, 4vw, 40px) 18px;
+    background: var(--bg-soft);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .toolbar-top {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+
+  .eyebrow {
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--brass);
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+
+  h1 {
+    font-family: 'Fraunces', serif;
+    font-weight: 500;
+    font-size: clamp(22px, 3vw, 30px);
+  }
+
+  .locate-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--brass);
+    color: #1B140A;
+    border: none;
+    padding: 11px 18px;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 13.5px;
+    cursor: pointer;
+    transition: background 0.2s ease, transform 0.15s ease;
+    white-space: nowrap;
+  }
+  .locate-btn:hover { background: #e3c07f; }
+  .locate-btn:active { transform: scale(0.97); }
+  .locate-btn svg { width: 16px; height: 16px; }
+  .locate-btn.loading { opacity: 0.7; cursor: progress; }
+
+  .locate-status {
+    font-size: 12.5px;
+    color: var(--text-muted);
+    margin-top: 8px;
+    min-height: 16px;
+  }
+  .locate-status.ok { color: var(--ok); }
+
+  .filters {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .chip {
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .chip:hover { border-color: var(--brass-soft); color: var(--text); }
+  .chip.active {
+    background: var(--slate);
+    border-color: var(--slate-light);
+    color: var(--text);
+  }
+
+  /* ---------- MAIN SPLIT LAYOUT ---------- */
+  main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(340px, 420px) 1fr;
+    min-height: 0;
+  }
+
+  .listings {
+    overflow-y: auto;
+    padding: 18px clamp(14px, 2vw, 22px);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    border-right: 1px solid var(--border);
+    background: var(--bg);
+  }
+
+  .listings::-webkit-scrollbar { width: 8px; }
+  .listings::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; }
+
+  .results-count {
+    font-size: 12.5px;
+    color: var(--text-muted);
+    padding: 2px 2px 6px;
+  }
+  .results-count strong { color: var(--text); }
+
+  .card {
+    display: flex;
+    gap: 12px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 10px;
+    cursor: pointer;
+    transition: border-color 0.2s ease, transform 0.15s ease, background 0.2s ease;
+  }
+  .card:hover { border-color: var(--brass-soft); transform: translateY(-1px); }
+  .card.active {
+    border-color: var(--brass);
+    background: #22293380;
+  }
+
+  .card-thumb {
+    width: 92px;
+    height: 92px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--slate-light), var(--slate));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--brass);
+  }
+  .card-thumb svg { width: 34px; height: 34px; }
+
+  .card-body { flex: 1; min-width: 0; }
+
+  .card-price {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 16.5px;
+    color: var(--text);
+  }
+  .card-price span {
+    font-family: 'Inter', sans-serif;
+    font-weight: 500;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .card-title {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin: 2px 0 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .card-meta {
+    display: flex;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .card-meta span { display: flex; align-items: center; gap: 4px; }
+  .card-meta svg { width: 13px; height: 13px; }
+
+  .card-tags {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+    flex-wrap: wrap;
+  }
+  .card-tag {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--brass);
+    background: rgba(212,175,106,0.1);
+    border: 1px solid rgba(212,175,106,0.25);
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+
+  .card-dist {
+    font-size: 11.5px;
+    color: var(--brass);
+    font-weight: 600;
+    margin-top: 6px;
+  }
+
+  /* ---------- MAP ---------- */
+  .map-wrap {
+    position: relative;
+    min-height: 0;
+  }
+
+  #map {
+    width: 100%;
+    height: 100%;
+    background: var(--bg-soft);
+  }
+
+  .leaflet-container {
+    background: #1a2028;
+    font-family: 'Inter', sans-serif;
+  }
+  .leaflet-popup-content-wrapper {
+    background: var(--bg-card);
+    color: var(--text);
+    border-radius: 12px;
+    border: 1px solid var(--border);
+  }
+  .leaflet-popup-tip { background: var(--bg-card); }
+  .leaflet-popup-content { margin: 12px 14px; font-size: 13px; }
+  .popup-price { font-family: 'Fraunces', serif; font-weight: 600; font-size: 15px; color: var(--brass); }
+  .popup-title { color: var(--text-muted); font-size: 12px; margin-top: 2px; }
+
+  .price-pin {
+    background: var(--slate);
+    border: 1.5px solid var(--brass);
+    color: var(--text);
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 4px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+    transform: translate(-50%, -100%);
+  }
+  .price-pin.active {
+    background: var(--brass);
+    color: #1B140A;
+    border-color: var(--brass);
+  }
+
+  .me-pin {
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: #4E9DE0;
+    border: 3px solid #cfe6fb;
+    box-shadow: 0 0 0 6px rgba(78,157,224,0.25);
+  }
+
+  @media (max-width: 860px) {
+    main {
+      grid-template-columns: 1fr;
+      grid-template-rows: 44vh 1fr;
+    }
+    .listings {
+      order: 2;
+      border-right: none;
+      border-top: 1px solid var(--border);
+    }
+    .map-wrap { order: 1; }
+  }
+</style>
+</head>
+<body>
+
+  <nav>
+    <div class="brand"><span class="dot"></span> Casa&Punto</div>
+    <a class="back-link" href="menu.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      Volver al menú
+    </a>
+  </nav>
+
+  <div class="toolbar">
+    <div class="toolbar-top">
+      <div>
+        <div class="eyebrow">Renta de casa</div>
+        <h1>Encuentra tu próxima casa en renta cerca de ti</h1>
+      </div>
+      <div>
+        <button class="locate-btn" id="locateBtn" onclick="usarMiUbicacion()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+          Usar mi ubicación
+        </button>
+        <div class="locate-status" id="locateStatus">Aún no compartes tu ubicación</div>
+      </div>
+    </div>
+
+    <div class="filters">
+      <button class="chip active" data-filter="all">Todas</button>
+      <button class="chip" data-filter="low">Hasta $12,000/mes</button>
+      <button class="chip" data-filter="mid">$12,000 – $22,000/mes</button>
+      <button class="chip" data-filter="high">Más de $22,000/mes</button>
+    </div>
+  </div>
+
+  <main>
+    <div class="listings" id="listings">
+      <div class="results-count"><strong id="resultsCount">0</strong> casas en renta cerca de tu zona</div>
+      <!-- las tarjetas se generan por JS -->
+    </div>
+    <div class="map-wrap">
+      <div id="map"></div>
+    </div>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    /* ---------------------------------------------------------
+       CENTRO POR DEFECTO (se usa si el usuario no comparte ubicación)
+       Cámbialo o elimínalo cuando conectes datos reales/backend.
+    ----------------------------------------------------------*/
+    let center = { lat: 20.6597, lng: -103.3496 }; // Guadalajara, Jalisco como fallback
+    let userLocated = false;
+
+    const icons = {
+      house: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg>',
+      bed: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18v-6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v6"/><path d="M2 12V7a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v5"/><path d="M2 21v-3M22 21v-3"/></svg>',
+      bath: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16v3a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5v-3Z"/><path d="M7 12V6a3 3 0 0 1 5-2"/></svg>',
+      area: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 21V9h12"/></svg>'
+    };
+
+    // Genera propiedades "cercanas" en renta alrededor de un punto central (datos de ejemplo)
+    function generarPropiedades(centro) {
+      const base = [
+        { titulo: 'Casa en Col. Chapalita', precio: 14500, beds: 2, baths: 2, area: 110, tags: ['Amueblada'], dLat: 0.012, dLng: -0.008 },
+        { titulo: 'Residencia en Providencia', precio: 26000, beds: 4, baths: 3, area: 240, tags: ['Con jardín','Mascotas'], dLat: -0.007, dLng: 0.015 },
+        { titulo: 'Casa en Zapopan Centro', precio: 9800,  beds: 2, baths: 1, area: 85,  tags: ['Mascotas'], dLat: 0.02, dLng: 0.01 },
+        { titulo: 'Casa en Col. Americana', precio: 19500, beds: 3, baths: 2, area: 140, tags: ['Amueblada'], dLat: -0.015, dLng: -0.02 },
+        { titulo: 'Casa en Tlaquepaque', precio: 8200,  beds: 2, baths: 1, area: 78,  tags: [], dLat: 0.025, dLng: -0.018 },
+        { titulo: 'Casa en Puerta de Hierro', precio: 32000, beds: 4, baths: 4, area: 300, tags: ['Con jardín','Amueblada'], dLat: -0.02, dLng: 0.005 },
+      ];
+      return base.map((p, i) => ({
+        id: i,
+        titulo: p.titulo,
+        precio: p.precio,
+        beds: p.beds,
+        baths: p.baths,
+        area: p.area,
+        tags: p.tags,
+        lat: centro.lat + p.dLat,
+        lng: centro.lng + p.dLng
+      }));
+    }
+
+    function fmtPrecio(n) {
+      return '$' + n.toLocaleString('es-MX');
+    }
+
+    function distanciaKm(a, b) {
+      const R = 6371;
+      const dLat = (b.lat - a.lat) * Math.PI / 180;
+      const dLng = (b.lng - a.lng) * Math.PI / 180;
+      const lat1 = a.lat * Math.PI / 180, lat2 = b.lat * Math.PI / 180;
+      const h = Math.sin(dLat/2)**2 + Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLng/2)**2;
+      return (2 * R * Math.asin(Math.sqrt(h)));
+    }
+
+    let map, propiedades, markers = {}, activeId = null, meMarker = null;
+
+    function initMap() {
+      map = L.map('map', { zoomControl: true }).setView([center.lat, center.lng], 12.5);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+
+      pintarPropiedades();
+    }
+
+    function pintarPropiedades(filtro = 'all') {
+      Object.values(markers).forEach(m => map.removeLayer(m));
+      markers = {};
+
+      propiedades = generarPropiedades(center).sort((a, b) =>
+        distanciaKm(center, a) - distanciaKm(center, b)
+      );
+
+      const filtradas = propiedades.filter(p => {
+        if (filtro === 'low') return p.precio <= 12000;
+        if (filtro === 'mid') return p.precio > 12000 && p.precio <= 22000;
+        if (filtro === 'high') return p.precio > 22000;
+        return true;
+      });
+
+      document.getElementById('resultsCount').textContent = filtradas.length;
+
+      filtradas.forEach(p => {
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="price-pin" id="pin-${p.id}">${fmtPrecio(p.precio)}</div>`,
+          iconSize: [0, 0]
+        });
+        const marker = L.marker([p.lat, p.lng], { icon }).addTo(map);
+        marker.bindPopup(`
+          <div class="popup-price">${fmtPrecio(p.precio)} / mes</div>
+          <div class="popup-title">${p.titulo}</div>
+        `);
+        marker.on('click', () => seleccionarCasa(p.id, true));
+        markers[p.id] = marker;
+      });
+
+      renderListado(filtradas);
+
+      if (meMarker) {
+        meMarker.bringToFront();
+      }
+    }
+
+    function renderListado(lista) {
+      const cont = document.getElementById('listings');
+      cont.querySelectorAll('.card').forEach(c => c.remove());
+
+      lista.forEach(p => {
+        const dist = distanciaKm(center, p).toFixed(1);
+        const tagsHtml = p.tags.map(t => `<span class="card-tag">${t}</span>`).join('');
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.id = 'card-' + p.id;
+        card.onclick = () => seleccionarCasa(p.id, true);
+        card.innerHTML = `
+          <div class="card-thumb">${icons.house}</div>
+          <div class="card-body">
+            <div class="card-price">${fmtPrecio(p.precio)} <span>/ mes</span></div>
+            <div class="card-title">${p.titulo}</div>
+            <div class="card-meta">
+              <span>${icons.bed} ${p.beds}</span>
+              <span>${icons.bath} ${p.baths}</span>
+              <span>${icons.area} ${p.area} m²</span>
+            </div>
+            ${tagsHtml ? `<div class="card-tags">${tagsHtml}</div>` : ''}
+            <div class="card-dist">📍 A ${dist} km de tu ubicación</div>
+          </div>
+        `;
+        cont.appendChild(card);
+      });
+    }
+
+    function seleccionarCasa(id, centrarMapa) {
+      activeId = id;
+      document.querySelectorAll('.card').forEach(c => c.classList.remove('active'));
+      document.getElementById('card-' + id)?.classList.add('active');
+      document.querySelectorAll('.price-pin').forEach(p => p.classList.remove('active'));
+      document.getElementById('pin-' + id)?.classList.add('active');
+
+      const p = propiedades.find(x => x.id === id);
+      if (p && centrarMapa) {
+        map.flyTo([p.lat, p.lng], 14, { duration: 0.6 });
+        markers[id].openPopup();
+      }
+    }
+
+    function usarMiUbicacion() {
+      const btn = document.getElementById('locateBtn');
+      const status = document.getElementById('locateStatus');
+
+      if (!navigator.geolocation) {
+        status.textContent = 'Tu navegador no soporta geolocalización.';
+        return;
+      }
+
+      btn.classList.add('loading');
+      status.textContent = 'Obteniendo tu ubicación…';
+      status.classList.remove('ok');
+
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          center = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          userLocated = true;
+          btn.classList.remove('loading');
+          status.textContent = 'Ubicación detectada. Mostrando casas cercanas.';
+          status.classList.add('ok');
+
+          map.setView([center.lat, center.lng], 13);
+
+          if (meMarker) map.removeLayer(meMarker);
+          meMarker = L.marker([center.lat, center.lng], {
+            icon: L.divIcon({ className: '', html: '<div class="me-pin"></div>', iconSize: [16,16] })
+          }).addTo(map).bindPopup('Estás aquí');
+
+          const filtroActivo = document.querySelector('.chip.active').dataset.filter;
+          pintarPropiedades(filtroActivo);
+        },
+        err => {
+          btn.classList.remove('loading');
+          status.textContent = 'No pudimos acceder a tu ubicación (' + err.message + ').';
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
+
+    document.querySelectorAll('.chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+        pintarPropiedades(chip.dataset.filter);
+      });
+    });
+
+    initMap();
+  </script>
+
+</body>
+</html>
